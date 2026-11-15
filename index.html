@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Table Topics - Flip Card POC</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f5f5;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      color: #333;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f5f5;
+      min-height: 100vh;
+      padding: 20px;
+      position: relative;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      color: #333;
+    }
+
+    .card-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 400px;
+      position: relative;
+    }
+
+    .flip-card {
+      width: 300px;
+      height: 200px;
+      perspective: 1000px;
+      cursor: grab;
+      position: absolute;
+    }
+
+    .flip-card.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.6s;
+      transform-style: preserve-3d;
+    }
+
+    .flip-card.is-flipped .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .card-front {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      font-size: 1.5em;
+      font-weight: bold;
+    }
+
+    .card-back {
+      background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+      color: white;
+      transform: rotateY(180deg);
+    }
+
+    .resize-handle {
+      position: absolute;
+      bottom: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 40px;
+      height: 30px;
+      cursor: ns-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .resize-handle::after {
+      content: '⇅';
+      color: #667eea;
+      font-size: 14px;
+    }
+
+    .instructions {
+      text-align: center;
+      margin-top: 30px;
+      color: #666;
+      font-size: 0.9em;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎴 Table Topics Flip Card POC</h1>
+
+  <div class="card-container">
+    <div class="flip-card" id="topicCard">
+      <div class="card-inner">
+        <div class="card-face card-front">
+          Front Side<br><small>(Drag to flip)</small>
+        </div>
+        <div class="card-face card-back">
+          Back Side<br><small>"What is your favorite topic?"</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="instructions">Drag the card to move it • Click to flip • Drag bottom edge to resize</p>
+
+  <script>
+    const card = document.getElementById('topicCard');
+    
+    // Load saved position from localStorage on init
+    function loadPosition() {
+      const savedLeft = localStorage.getItem('card-left');
+      const savedTop = localStorage.getItem('card-top');
+      
+      if (savedLeft && savedTop) {
+        card.style.left = savedLeft + 'px';
+        card.style.top = savedTop + 'px';
+      } else {
+        // Default position
+        card.style.left = '50%';
+        card.style.top = '30%';
+      }
+    }
+
+    loadPosition();
+
+    let isDragging = false;
+    let startX, startY;
+    let initialLeft, initialTop;
+    let initialWidth, initialHeight;
+
+    // Flip on click
+    card.addEventListener('click', () => {
+      card.classList.toggle('is-flipped');
+    });
+
+    // Drag functionality - drag from anywhere on the card
+    card.addEventListener('mousedown', (e) => {
+      if (e.target.closest('.resize-handle')) return;
+      
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      const rect = card.getBoundingClientRect();
+      initialLeft = rect.left;
+      initialTop = rect.top;
+
+      document.addEventListener('mousemove', onDrag);
+      document.addEventListener('mouseup', stopDrag);
+    });
+
+    function onDrag(e) {
+      if (!isDragging) return;
+      
+      const deltaX = e.clientX - startX;
+      const deltaY = e.clientY - startY;
+      
+      let newLeft = initialLeft + deltaX;
+      let newTop = initialTop + deltaY;
+      
+      // Constrain to viewport bounds
+      const maxX = window.innerWidth - card.offsetWidth;
+      const maxY = window.innerHeight - card.offsetHeight;
+      
+      newLeft = Math.max(0, Math.min(newLeft, maxX));
+      newTop = Math.max(0, Math.min(newTop, maxY));
+      
+      card.style.left = `${newLeft}px`;
+      card.style.top = `${newTop}px`;
+    }
+
+    function stopDrag() {
+      isDragging = false;
+      
+      // Save position to localStorage
+      const left = card.style.left.replace('px', '');
+      const top = card.style.top.replace('px', '');
+      localStorage.setItem('card-left', left);
+      localStorage.setItem('card-top', top);
+      
+      document.removeEventListener('mousemove', onDrag);
+      document.removeEventListener('mouseup', stopDrag);
+    }
+
+    // Resize functionality
+    const resizeHandle = card.querySelector('.resize-handle');
+    
+    if (resizeHandle) {
+      let isResizing = false;
+      
+      resizeHandle.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        isResizing = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        const rect = card.getBoundingClientRect();
+        initialWidth = rect.width;
+        initialHeight = rect.height;
+
+        document.addEventListener('mousemove', onResize);
+        document.addEventListener('mouseup', stopResize);
+      });
+
+      function onResize(e) {
+        if (!isResizing) return;
+        
+        const deltaX = e.clientX - startX;
+        const deltaY = e.clientY - startY;
+        
+        // Minimum size constraints
+        const minWidth = 100;
+        const minHeight = 50;
+        
+        const newWidth = Math.max(minWidth, initialWidth + deltaX);
+        const newHeight = Math.max(minHeight, initialHeight + deltaY);
+        
+        card.style.width = `${newWidth}px`;
+        card.style.height = `${newHeight}px`;
+        
+        // Save position after resize (in case it went out of bounds)
+        const left = card.style.left.replace('px', '');
+        const top = card.style.top.replace('px', '');
+        localStorage.setItem('card-left', left);
+        localStorage.setItem('card-top', top);
+      }
+
+      function stopResize() {
+        isResizing = false;
+        document.removeEventListener('mousemove', onResize);
+        document.removeEventListener('mouseup', stopResize);
+      }
+    }
+  </script>
+</body>
+</html>
