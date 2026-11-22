@@ -52,6 +52,7 @@
       perspective: 1000px;
       cursor: grab;
       position: absolute;
+      transform-origin: center center;
     }
 
     .flip-card.is-flipped {
@@ -151,10 +152,10 @@
       const savedTop = localStorage.getItem('card-top');
       
       if (savedLeft && savedTop) {
-        card.style.left = savedLeft + 'px';
-        card.style.top = savedTop + 'px';
+        card.style.left = savedLeft;
+        card.style.top = savedTop;
       } else {
-        // Default position
+        // Default position - center of container
         card.style.left = '50%';
         card.style.top = '30%';
       }
@@ -179,9 +180,15 @@
       isDragging = true;
       startX = e.clientX;
       startY = e.clientY;
+      
+      // Get current position without triggering reflow
       const rect = card.getBoundingClientRect();
-      initialLeft = rect.left;
-      initialTop = rect.top;
+      initialLeft = rect.left + 'px';
+      initialTop = rect.top + 'px';
+
+      // Add drag offset for easier grabbing (like native draggable elements)
+      const dragOffsetX = 20;
+      const dragOffsetY = 15;
 
       document.addEventListener('mousemove', onDrag);
       document.addEventListener('mouseup', stopDrag);
@@ -193,16 +200,17 @@
       const deltaX = e.clientX - startX;
       const deltaY = e.clientY - startY;
       
-      let newLeft = initialLeft + deltaX;
-      let newTop = initialTop + deltaY;
-      
       // Constrain to viewport bounds
       const maxX = window.innerWidth - card.offsetWidth;
       const maxY = window.innerHeight - card.offsetHeight;
       
+      let newLeft = parseFloat(initialLeft) + deltaX - 20;
+      let newTop = parseFloat(initialTop) + deltaY - 90;
+      
       newLeft = Math.max(0, Math.min(newLeft, maxX));
       newTop = Math.max(0, Math.min(newTop, maxY));
       
+      // Apply position directly - no layout shift since we're using left/top throughout
       card.style.left = `${newLeft}px`;
       card.style.top = `${newTop}px`;
     }
@@ -210,9 +218,10 @@
     function stopDrag() {
       isDragging = false;
       
-      // Save position to localStorage
-      const left = card.style.left.replace('px', '');
-      const top = card.style.top.replace('px', '');
+      // Save position to localStorage with px suffix for consistency (with offset applied)
+      const left = card.style.left || '50%';
+      const top = card.style.top || '30%';
+      
       localStorage.setItem('card-left', left);
       localStorage.setItem('card-top', top);
       
@@ -231,6 +240,8 @@
         isResizing = true;
         startX = e.clientX;
         startY = e.clientY;
+        
+        // Get current dimensions without triggering reflow issues
         const rect = card.getBoundingClientRect();
         initialWidth = rect.width;
         initialHeight = rect.height;
@@ -254,12 +265,6 @@
         
         card.style.width = `${newWidth}px`;
         card.style.height = `${newHeight}px`;
-        
-        // Save position after resize (in case it went out of bounds)
-        const left = card.style.left.replace('px', '');
-        const top = card.style.top.replace('px', '');
-        localStorage.setItem('card-left', left);
-        localStorage.setItem('card-top', top);
       }
 
       function stopResize() {
