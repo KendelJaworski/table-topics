@@ -16,19 +16,6 @@
       background: #f5f5f5;
       min-height: 100vh;
       padding: 20px;
-    }
-
-    h1 {
-      text-align: center;
-      margin-bottom: 30px;
-      color: #333;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #f5f5f5;
-      min-height: 100vh;
-      padding: 20px;
       position: relative;
     }
 
@@ -57,6 +44,12 @@
 
     .flip-card.is-flipped {
       transform: rotateY(180deg);
+    }
+
+    .flip-card.is-selected {
+      border: 4px solid #2563eb;
+      box-shadow: 0 0 20px rgba(37, 99, 235, 0.5);
+      z-index: 10;
     }
 
     .card-inner {
@@ -100,11 +93,11 @@
 
     .resize-handle {
       position: absolute;
-      bottom: -20px;
+      bottom: 2px;
       left: 50%;
       transform: translateX(-50%);
       width: 40px;
-      height: 30px;
+      height: 2px;
       cursor: ns-resize;
       display: flex;
       align-items: center;
@@ -112,9 +105,15 @@
     }
 
     .resize-handle::after {
-      content: '⇅';
-      color: #667eea;
-      font-size: 14px;
+      content: '';
+      display: block;
+      width: 100%;
+      height: 2px;
+      background-color: #2563eb;
+    }
+
+    .flip-card.is-selected .resize-handle::after {
+      background-color: #fbbf24;
     }
 
     .instructions {
@@ -141,7 +140,7 @@
     </div>
   </div>
 
-  <p class="instructions">Drag the card to move it • Click to flip • Drag bottom edge to resize</p>
+  <p class="instructions">Drag the card to move it • Click to select/deselect • Drag bottom edge to resize</p>
 
   <script>
     const card = document.getElementById('topicCard');
@@ -164,22 +163,42 @@
     loadPosition();
 
     let isDragging = false;
+    let wasSelectedBeforeDrag = false;
     let startX, startY;
     let initialLeft, initialTop;
     let initialWidth, initialHeight;
+    const DRAG_THRESHOLD = 5; // Minimum pixels of movement to start dragging
 
-    // Flip on click
-    card.addEventListener('click', () => {
-      card.classList.toggle('is-flipped');
+    // Select/deselect on click (no more flipping)
+    card.addEventListener('click', (e) => {
+      e.stopPropagation();
+      
+      // Don't toggle selection if clicking the resize handle
+      if (e.target.closest('.resize-handle')) return;
+      
+      // If dragging is still active, stop it without toggling selection
+      if (isDragging) {
+        isDragging = false;
+        return;
+      }
+      
+      // Toggle selection instead of flipping
+      card.classList.toggle('is-selected');
     });
 
     // Drag functionality - drag from anywhere on the card
     card.addEventListener('mousedown', (e) => {
+      e.stopPropagation();
+      
+      // Don't drag if clicking resize handle
       if (e.target.closest('.resize-handle')) return;
       
-      isDragging = true;
+      // Remember selection state before drag starts - this is stored in variable wasSelectedBeforeDrag
+      wasSelectedBeforeDrag = card.classList.contains('is-selected');
+      
       startX = e.clientX;
       startY = e.clientY;
+      isDragging = false; // Not dragging yet - waiting for movement
       
       // Get current position without triggering reflow
       const rect = card.getBoundingClientRect();
@@ -195,7 +214,20 @@
     });
 
     function onDrag(e) {
-      if (!isDragging) return;
+      if (!isDragging) {
+        // Check if mouse has moved past the threshold
+        const deltaX = e.clientX - startX;
+        const deltaY = e.clientY - startY;
+        const totalMovement = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+        
+        if (totalMovement >= DRAG_THRESHOLD) {
+          isDragging = true;
+          startX = e.clientX;
+          startY = e.clientY;
+        } else {
+          return; // Not enough movement - this was a click, not a drag
+        }
+      }
       
       const deltaX = e.clientX - startX;
       const deltaY = e.clientY - startY;
@@ -216,7 +248,13 @@
     }
 
     function stopDrag() {
-      isDragging = false;
+      
+      // Restore selection state that was saved before drag
+      if (wasSelectedBeforeDrag) {
+        card.classList.add('is-selected');
+      } else {
+        card.classList.remove('is-selected');
+      }
       
       // Save position to localStorage with px suffix for consistency (with offset applied)
       const left = card.style.left || '50%';
@@ -228,6 +266,18 @@
       document.removeEventListener('mousemove', onDrag);
       document.removeEventListener('mouseup', stopDrag);
     }
+
+    // Also listen for clicks to deselect when clicking empty space (not on a card)
+    document.addEventListener('click', (e) => {
+      // Only deselect if clicking on the container background, not on a card
+      const clickedCard = e.target.closest('.flip-card');
+      
+      // If not clicking any card, and not clicking resize handle, deselect all cards
+      if (!clickedCard && !e.target.closest('.resize-handle')) {
+        const cards = document.querySelectorAll('.flip-card');
+        cards.forEach(card => card.classList.remove('is-selected'));
+      }
+    });
 
     // Resize functionality
     const resizeHandle = card.querySelector('.resize-handle');
