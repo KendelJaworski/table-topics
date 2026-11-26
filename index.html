@@ -39,11 +39,6 @@
       perspective: 1000px;
       cursor: grab;
       position: absolute;
-      transform-origin: center center;
-    }
-
-    .flip-card.is-flipped {
-      transform: rotateY(180deg);
     }
 
     .flip-card.is-selected {
@@ -76,12 +71,53 @@
       justify-content: center;
       padding: 20px;
       text-align: center;
+      font-size: 1.5em;
+      line-height: 1;
+    }
+
+    .card-face > * {
+      user-select: none;
     }
 
     .card-front {
       background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
       color: white;
-      font-size: 1.5em;
+      font-weight: bold;
+      position: relative;
+      transform: rotateY(0deg);
+      backface-visibility: hidden;
+    }
+
+    .flip-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.9);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      transition: all 0.2s ease;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+
+    .flip-btn:hover {
+      background: white;
+      transform: scale(1.1);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+
+    .flip-btn:active {
+      transform: scale(0.95);
+    }
+
+    .flip-btn::after {
+      content: '⇄';
       font-weight: bold;
     }
 
@@ -89,6 +125,8 @@
       background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
       color: white;
       transform: rotateY(180deg);
+      backface-visibility: hidden;
+      top: 0;
     }
 
     .resize-handle {
@@ -131,10 +169,12 @@
     <div class="flip-card" id="topicCard">
       <div class="card-inner">
         <div class="card-face card-front">
-          Front Side<br><small>(Drag to flip)</small>
+          <button class="flip-btn" title="Flip Card"></button>
+          Front Side
         </div>
         <div class="card-face card-back">
-          Back Side<br><small>"What is your favorite topic?"</small>
+          <button class="flip-btn" title="Flip Card"></button>
+          Back Side
         </div>
       </div>
     </div>
@@ -173,8 +213,8 @@
     card.addEventListener('click', (e) => {
       e.stopPropagation();
       
-      // Don't toggle selection if clicking the resize handle
-      if (e.target.closest('.resize-handle')) return;
+      // Don't toggle selection if clicking the resize handle or flip button
+      if (e.target.closest('.resize-handle') || e.target.classList.contains('flip-btn')) return;
       
       // If dragging is still active, stop it without toggling selection
       if (isDragging) {
@@ -184,6 +224,15 @@
       
       // Toggle selection instead of flipping
       card.classList.toggle('is-selected');
+    });
+
+    // Flip button functionality - attach to all flip buttons (front and back)
+    const flipButtons = card.querySelectorAll('.flip-btn');
+    flipButtons.forEach(flipBtn => {
+      flipBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        card.classList.toggle('is-flipped');
+      });
     });
 
     // Drag functionality - drag from anywhere on the card
