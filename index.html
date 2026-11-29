@@ -177,6 +177,36 @@
       background-color: #fbbf24;
     }
 
+    .plus-btn {
+      position: absolute;
+      top: -20px;
+      right: -20px;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+      border: none;
+      color: white;
+      font-size: 24px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(37, 99, 235, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+      z-index: 100;
+    }
+
+    .plus-btn:hover {
+      transform: scale(1.1) rotate(90deg);
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.6);
+    }
+
+    .plus-btn:active {
+      transform: scale(0.95);
+    }
+
     .instructions {
       text-align: center;
       margin-top: 30px;
@@ -188,7 +218,8 @@
 <body>
   <h1>🎴 Table Topics Flip Card POC</h1>
 
-  <div class="card-container">
+  <div class="card-container" id="cardContainer">
+    <button class="plus-btn" title="Add New Card" aria-label="Add new flip card">+</button>
     <div class="flip-card" id="topicCard">
       <div class="card-inner">
         <div class="card-face card-front">
@@ -209,6 +240,189 @@
 
   <script>
     const card = document.getElementById('topicCard');
+    const cardContainer = document.getElementById('cardContainer');
+    const plusBtn = document.querySelector('.plus-btn');
+    
+    // Generate unique ID for new cards
+    function generateUniqueId() {
+      return 'card-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+    }
+    
+    // Create a new flip card with random position
+    function createNewCard() {
+      const newCard = document.createElement('div');
+      newCard.className = 'flip-card';
+      newCard.id = generateUniqueId();
+      
+      // Random position within viewport (with some padding from edges)
+      const randomLeft = 10 + Math.random() * (Math.min(window.innerWidth - 350, 600));
+      const randomTop = 20 + Math.random() * (Math.min(window.innerHeight - 280, 400));
+      
+      newCard.style.left = randomLeft + 'px';
+      newCard.style.top = randomTop + 'px';
+      
+      // Create card inner structure with front and back faces
+      const cardIndex = document.querySelectorAll('.flip-card').length;
+      newCard.innerHTML = `
+        <div class="card-inner">
+          <div class="card-face card-front">
+            <button class="flip-btn" title="Flip Card"></button>
+            Card ${cardIndex} - Front
+            <div class="resize-handle bottom-right"></div>
+          </div>
+          <div class="card-face card-back">
+            <button class="flip-btn" title="Flip Card"></button>
+            Card ${cardIndex} - Back
+            <div class="resize-handle bottom-right"></div>
+          </div>
+        </div>
+      `;
+      
+      cardContainer.appendChild(newCard);
+      
+      // Attach click handler for selection
+      newCard.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (e.target.closest('.resize-handle') || e.target.classList.contains('flip-btn')) return;
+        
+        // Deselect all cards first, then select this one
+        const cards = document.querySelectorAll('.flip-card');
+        cards.forEach(c => c.classList.remove('is-selected'));
+        newCard.classList.add('is-selected');
+      });
+      
+      // Attach flip button handlers
+      newCard.querySelectorAll('.flip-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          newCard.classList.toggle('is-flipped');
+        });
+      });
+      
+      // Add mousedown handler for drag (without resize handles)
+      newCard.addEventListener('mousedown', (e) => {
+        e.stopPropagation();
+        if (e.target.closest('.resize-handle')) return;
+        
+        const wasSelected = newCard.classList.contains('is-selected');
+        let localStartX = e.clientX;
+        let localStartY = e.clientY;
+        let localIsDragging = false; // Not dragging yet - waiting for movement
+        
+        const rect = newCard.getBoundingClientRect();
+        let localInitialLeft = rect.left + 'px';
+        let localInitialTop = rect.top + 'px';
+        
+        function localOnDrag(e) {
+          if (!localIsDragging) {
+            // Check if mouse has moved past the threshold
+            const deltaX = e.clientX - localStartX;
+            const deltaY = e.clientY - localStartY;
+            const totalMovement = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+            
+            if (totalMovement >= DRAG_THRESHOLD) {
+              localIsDragging = true;
+              localStartX = e.clientX;
+              localStartY = e.clientY;
+            } else {
+              return; // Not enough movement - this was a click, not a drag
+            }
+          }
+          
+          const deltaX = e.clientX - localStartX;
+          const deltaY = e.clientY - localStartY;
+          
+          // Constrain to viewport bounds
+          const maxX = window.innerWidth - newCard.offsetWidth;
+          const maxY = window.innerHeight - newCard.offsetHeight;
+          
+          let newLeft = parseFloat(localInitialLeft) + deltaX - 20;
+          let newTop = parseFloat(localInitialTop) + deltaY - 90;
+          
+          newLeft = Math.max(0, Math.min(newLeft, maxX));
+          newTop = Math.max(0, Math.min(newTop, maxY));
+          
+          // Apply position directly - no layout shift since we're using left/top throughout
+          newCard.style.left = `${newLeft}px`;
+          newCard.style.top = `${newTop}px`;
+        }
+        
+        function localStopDrag() {
+          // Deselect all cards first, then restore selection state for this card
+          const cards = document.querySelectorAll('.flip-card');
+          cards.forEach(c => c.classList.remove('is-selected'));
+          
+          if (wasSelected) {
+            newCard.classList.add('is-selected');
+          } else {
+            newCard.classList.remove('is-selected');
+          }
+          
+          // Save position and dimensions to localStorage with unique card ID
+          const left = newCard.style.left || '50%';
+          const top = newCard.style.top || '30%';
+          const width = newCard.style.width || '';
+          const height = newCard.style.height || '';
+          
+          localStorage.setItem(newCard.id + '-left', left);
+          localStorage.setItem(newCard.id + '-top', top);
+          localStorage.setItem(newCard.id + '-width', width);
+          localStorage.setItem(newCard.id + '-height', height);
+          
+          document.removeEventListener('mousemove', localOnDrag);
+          document.removeEventListener('mouseup', localStopDrag);
+        }
+        
+        document.addEventListener('mousemove', localOnDrag);
+        document.addEventListener('mouseup', localStopDrag);
+      });
+      
+      // Attach resize handlers
+      const newResizeHandles = newCard.querySelectorAll('.resize-handle');
+      newResizeHandles.forEach(handle => {
+        let isResizing = false;
+        
+        handle.addEventListener('mousedown', (e) => {
+          e.stopPropagation();
+          isResizing = true;
+          startX = e.clientX;
+          startY = e.clientY;
+          
+          const rect = newCard.getBoundingClientRect();
+          initialWidth = rect.width;
+          initialHeight = rect.height;
+          
+          // Create local resize handler for this specific card
+          const localOnResize = (e) => {
+            if (!isResizing) return;
+            
+            const deltaX = e.clientX - startX;
+            const deltaY = e.clientY - startY;
+            
+            // Minimum size constraints
+            const minWidth = 100;
+            const minHeight = 50;
+            
+            const newWidth = Math.max(minWidth, initialWidth + deltaX);
+            // Scale height proportionally to width (maintain aspect ratio)
+            const scaleRatio = newWidth / initialWidth;
+            const newHeight = Math.max(minHeight, initialHeight * scaleRatio);
+            
+            newCard.style.width = `${newWidth}px`;
+            newCard.style.height = `${newHeight}px`;
+          };
+          
+          const localStopResize = () => {
+            isResizing = false;
+            document.removeEventListener('mousemove', localOnResize);
+            document.removeEventListener('mouseup', localStopResize);
+          };
+          
+          document.addEventListener('mousemove', localOnResize);
+          document.addEventListener('mouseup', localStopResize);
+        });
+      });
+    }
     
     // Load saved position from localStorage on init
     function loadPosition() {
@@ -257,10 +471,12 @@
         return;
       }
       
-      // Toggle selection instead of flipping
-      card.classList.toggle('is-selected');
+      // Deselect all cards first, then select this one
+      const cards = document.querySelectorAll('.flip-card');
+      cards.forEach(c => c.classList.remove('is-selected'));
+      card.classList.add('is-selected');
     });
-
+    
     // Flip button functionality - attach to all flip buttons (front and back)
     const flipButtons = card.querySelectorAll('.flip-btn');
     flipButtons.forEach(flipBtn => {
@@ -270,7 +486,7 @@
       });
     });
 
-    // Drag functionality - drag from anywhere on the card
+    // Drag functionality - drag from anywhere on the initial card only
     card.addEventListener('mousedown', (e) => {
       e.stopPropagation();
       
@@ -333,7 +549,10 @@
 
     function stopDrag() {
       
-      // Restore selection state that was saved before drag
+      // Deselect all cards first, then restore selection state for this card
+      const cards = document.querySelectorAll('.flip-card');
+      cards.forEach(c => c.classList.remove('is-selected'));
+      
       if (wasSelectedBeforeDrag) {
         card.classList.add('is-selected');
       } else {
@@ -355,13 +574,16 @@
       document.removeEventListener('mouseup', stopDrag);
     }
 
+    // Plus button click handler
+    plusBtn.addEventListener('click', createNewCard);
+    
     // Also listen for clicks to deselect when clicking empty space (not on a card)
     document.addEventListener('click', (e) => {
       // Only deselect if clicking on the container background, not on a card
       const clickedCard = e.target.closest('.flip-card');
       
-      // If not clicking any card, and not clicking resize handle, deselect all cards
-      if (!clickedCard && !e.target.closest('.resize-handle')) {
+      // If not clicking any card, and not clicking resize handle or plus button, deselect all cards
+      if (!clickedCard && !e.target.closest('.resize-handle') && e.target !== plusBtn) {
         const cards = document.querySelectorAll('.flip-card');
         cards.forEach(card => card.classList.remove('is-selected'));
       }
