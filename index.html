@@ -154,6 +154,29 @@
       background-color: #fbbf24;
     }
 
+    .resize-handle.bottom-right {
+      bottom: -5px;
+      right: -5px;
+      left: auto;
+      transform: none;
+      width: 20px;
+      height: 20px;
+      cursor: nwse-resize;
+    }
+
+    .resize-handle.bottom-right::after {
+      content: '';
+      display: block;
+      width: 100%;
+      height: 100%;
+      background-color: #2563eb;
+      border-radius: 50%;
+    }
+
+    .flip-card.is-selected .resize-handle.bottom-right::after {
+      background-color: #fbbf24;
+    }
+
     .instructions {
       text-align: center;
       margin-top: 30px;
@@ -171,16 +194,18 @@
         <div class="card-face card-front">
           <button class="flip-btn" title="Flip Card"></button>
           Front Side
+          <div class="resize-handle bottom-right"></div>
         </div>
         <div class="card-face card-back">
           <button class="flip-btn" title="Flip Card"></button>
           Back Side
+          <div class="resize-handle bottom-right"></div>
         </div>
       </div>
     </div>
   </div>
 
-  <p class="instructions">Drag the card to move it • Click to select/deselect • Drag bottom edge to resize</p>
+  <p class="instructions">Drag the card to move it • Click to select/deselect • Drag bottom edge or bottom-right corner to resize</p>
 
   <script>
     const card = document.getElementById('topicCard');
@@ -189,6 +214,8 @@
     function loadPosition() {
       const savedLeft = localStorage.getItem('card-left');
       const savedTop = localStorage.getItem('card-top');
+      const savedWidth = localStorage.getItem('card-width');
+      const savedHeight = localStorage.getItem('card-height');
       
       if (savedLeft && savedTop) {
         card.style.left = savedLeft;
@@ -197,6 +224,14 @@
         // Default position - center of container
         card.style.left = '50%';
         card.style.top = '30%';
+      }
+      
+      // Restore dimensions if saved
+      if (savedWidth) {
+        card.style.width = savedWidth;
+      }
+      if (savedHeight) {
+        card.style.height = savedHeight;
       }
     }
 
@@ -305,12 +340,16 @@
         card.classList.remove('is-selected');
       }
       
-      // Save position to localStorage with px suffix for consistency (with offset applied)
+      // Save position and dimensions to localStorage
       const left = card.style.left || '50%';
       const top = card.style.top || '30%';
+      const width = card.style.width || '';
+      const height = card.style.height || '';
       
       localStorage.setItem('card-left', left);
       localStorage.setItem('card-top', top);
+      localStorage.setItem('card-width', width);
+      localStorage.setItem('card-height', height);
       
       document.removeEventListener('mousemove', onDrag);
       document.removeEventListener('mouseup', stopDrag);
@@ -328,13 +367,13 @@
       }
     });
 
-    // Resize functionality
-    const resizeHandle = card.querySelector('.resize-handle');
+    // Resize functionality - handle both bottom edge and bottom-right corner
+    const resizeHandles = card.querySelectorAll('.resize-handle');
     
-    if (resizeHandle) {
+    resizeHandles.forEach(handle => {
       let isResizing = false;
       
-      resizeHandle.addEventListener('mousedown', (e) => {
+      handle.addEventListener('mousedown', (e) => {
         e.stopPropagation();
         isResizing = true;
         startX = e.clientX;
@@ -360,7 +399,9 @@
         const minHeight = 50;
         
         const newWidth = Math.max(minWidth, initialWidth + deltaX);
-        const newHeight = Math.max(minHeight, initialHeight + deltaY);
+        // Scale height proportionally to width (maintain aspect ratio)
+        const scaleRatio = newWidth / initialWidth;
+        const newHeight = Math.max(minHeight, initialHeight * scaleRatio);
         
         card.style.width = `${newWidth}px`;
         card.style.height = `${newHeight}px`;
@@ -371,7 +412,7 @@
         document.removeEventListener('mousemove', onResize);
         document.removeEventListener('mouseup', stopResize);
       }
-    }
+    });
   </script>
 </body>
 </html>
