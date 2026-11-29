@@ -75,6 +75,22 @@
       line-height: 1;
     }
 
+    .text-content {
+      cursor: text;
+    }
+
+    .text-content[contenteditable="true"] {
+      outline: 3px dashed #fbbf24;
+      background: rgba(255, 255, 0, 0.1);
+      padding: 4px;
+      min-height: 1em;
+    }
+
+    .text-content:focus {
+      outline: 3px solid #3b82f6;
+      background: transparent;
+    }
+
     .card-face > * {
       user-select: none;
     }
@@ -224,12 +240,12 @@
       <div class="card-inner">
         <div class="card-face card-front">
           <button class="flip-btn" title="Flip Card"></button>
-          Front Side
+          <span class="text-content" data-id="front-text">Front Side</span>
           <div class="resize-handle bottom-right"></div>
         </div>
         <div class="card-face card-back">
           <button class="flip-btn" title="Flip Card"></button>
-          Back Side
+          <span class="text-content" data-id="back-text">Back Side</span>
           <div class="resize-handle bottom-right"></div>
         </div>
       </div>
@@ -267,17 +283,85 @@
         <div class="card-inner">
           <div class="card-face card-front">
             <button class="flip-btn" title="Flip Card"></button>
-            Card ${cardIndex} - Front
+            <span class="text-content" data-id="card-${newCard.id}-front-text">Card ${cardIndex} - Front</span>
             <div class="resize-handle bottom-right"></div>
           </div>
           <div class="card-face card-back">
             <button class="flip-btn" title="Flip Card"></button>
-            Card ${cardIndex} - Back
+            <span class="text-content" data-id="card-${newCard.id}-back-text">Card ${cardIndex} - Back</span>
             <div class="resize-handle bottom-right"></div>
           </div>
         </div>
       `;
       
+      // Add double-click handlers for editing text content on newly created cards
+      const frontTextSpan = newCard.querySelector('[data-id="card-' + newCard.id + '-front-text"]');
+      const backTextSpan = newCard.querySelector('[data-id="card-' + newCard.id + '-back-text"]');
+
+      if (frontTextSpan) {
+        frontTextSpan.addEventListener('dblclick', (e) => {
+          e.preventDefault();
+          startEdit(frontTextSpan);
+        });
+      }
+
+      if (backTextSpan) {
+        backTextSpan.addEventListener('dblclick', (e) => {
+          e.preventDefault();
+          startEdit(backTextSpan);
+        });
+      }
+
+      // Function to handle text editing for a single element
+      function startEdit(element) {
+        const originalText = element.textContent;
+        
+        // Enable contenteditable and set initial value
+        element.contentEditable = 'true';
+        element.focus();
+        
+        // Listen for keydown to handle Enter and Escape
+        const handleKeyDown = (e) => {
+          if (e.key === 'Enter') {
+            finishEdit(element);
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            finishEdit(element);
+          }
+        };
+
+        element.addEventListener('keydown', handleKeyDown, { once: true });
+
+        // Listen for blur to exit edit mode
+        const handleBlur = () => {
+          finishEdit(element);
+        };
+
+        element.addEventListener('blur', handleBlur, { once: true });
+
+        // Store the original text reference on the element
+        element.__editOriginalText__ = originalText;
+      }
+
+      function finishEdit(element) {
+        const originalText = element.__editOriginalText__;
+        
+        // Disable contenteditable and blur
+        element.contentEditable = 'false';
+        element.blur();
+
+        // Get the new text (trim whitespace)
+        const newText = element.textContent.trim();
+        
+        // Restore original if unchanged
+        if (newText === originalText) {
+          element.textContent = originalText;
+        } else {
+          // Save to localStorage if changed
+          localStorage.setItem(element.dataset.id, newText);
+        }
+      }
+
       cardContainer.appendChild(newCard);
       
       // Attach click handler for selection
@@ -298,7 +382,7 @@
           newCard.classList.toggle('is-flipped');
         });
       });
-      
+
       // Add mousedown handler for drag (without resize handles)
       newCard.addEventListener('mousedown', (e) => {
         e.stopPropagation();
@@ -485,6 +569,74 @@
         card.classList.toggle('is-flipped');
       });
     });
+
+    // Double-click to edit text content on existing cards
+    const frontText = card.querySelector('[data-id="front-text"]');
+    const backText = card.querySelector('[data-id="back-text"]');
+
+    if (frontText) {
+      frontText.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        startEdit(frontText);
+      });
+    }
+
+    if (backText) {
+      backText.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        startEdit(backText);
+      });
+    }
+
+    // Function to handle text editing for a single element
+    function startEdit(element) {
+      const originalText = element.textContent;
+      
+      // Enable contenteditable and set initial value
+      element.contentEditable = 'true';
+      element.focus();
+      
+      // Listen for keydown to handle Enter and Escape
+      const handleKeyDown = (e) => {
+        if (e.key === 'Enter') {
+          finishEdit(element);
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          finishEdit(element);
+        }
+      };
+
+      element.addEventListener('keydown', handleKeyDown, { once: true });
+
+      // Listen for blur to exit edit mode
+      const handleBlur = () => {
+        finishEdit(element);
+      };
+
+      element.addEventListener('blur', handleBlur, { once: true });
+
+      // Store the original text reference on the element
+      element.__editOriginalText__ = originalText;
+    }
+
+    function finishEdit(element) {
+      const originalText = element.__editOriginalText__;
+      
+      // Disable contenteditable and blur
+      element.contentEditable = 'false';
+      element.blur();
+
+      // Get the new text (trim whitespace)
+      const newText = element.textContent.trim();
+      
+      // Restore original if unchanged
+      if (newText === originalText) {
+        element.textContent = originalText;
+      } else {
+        // Save to localStorage if changed
+        localStorage.setItem(element.dataset.id, newText);
+      }
+    }
 
     // Drag functionality - drag from anywhere on the initial card only
     card.addEventListener('mousedown', (e) => {
